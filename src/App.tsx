@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
@@ -55,16 +56,56 @@ const App = () => {
         <Sonner />
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={session ? <Navigate to="/dashboard" /> : <Navigate to="/auth" />} />
-            <Route path="/auth" element={!session ? <Auth /> : <Navigate to="/dashboard" />} />
-            <Route path="/dashboard" element={session ? <Dashboard /> : <Navigate to="/auth" />} />
-            <Route path="/profile" element={session ? <Profile /> : <Navigate to="/auth" />} />
-            <Route path="/bmi-calculator" element={session ? <BmiCalculator /> : <Navigate to="/auth" />} />
-            <Route path="/suggested-workouts" element={session ? <SuggestedWorkouts /> : <Navigate to="/auth" />} />
-            <Route path="/perform-exercise" element={session ? <PerformExercise /> : <Navigate to="/auth" />} />
-            <Route path="/exercise-history" element={session ? <ExerciseHistory /> : <Navigate to="/auth" />} />
-            <Route path="/exercise-tutorials" element={session ? <ExerciseTutorials /> : <Navigate to="/auth" />} />
-            <Route path="/ai-chatbot" element={session ? <AIChatbot /> : <Navigate to="/auth" />} />
+            <Route
+              path="/"
+              element={session ? <Navigate to="/dashboard" /> : <Navigate to="/auth" />}
+            />
+
+            <Route
+              path="/auth"
+              element={!session ? <Auth /> : <Navigate to="/dashboard" />}
+            />
+
+            <Route
+              path="/dashboard"
+              element={session ? <Dashboard /> : <Navigate to="/auth" />}
+            />
+
+            <Route
+              path="/profile"
+              element={session ? <Profile /> : <Navigate to="/auth" />}
+            />
+
+            <Route
+              path="/bmi-calculator"
+              element={session ? <BmiCalculator /> : <Navigate to="/auth" />}
+            />
+
+            <Route
+              path="/suggested-workouts"
+              element={session ? <SuggestedWorkouts /> : <Navigate to="/auth" />}
+            />
+
+            <Route
+              path="/perform-exercise"
+              element={session ? <PerformExercise /> : <Navigate to="/auth" />}
+            />
+
+            <Route
+              path="/exercise-history"
+              element={session ? <ExerciseHistory /> : <Navigate to="/auth" />}
+            />
+
+            <Route
+              path="/exercise-tutorials"
+              element={session ? <ExerciseTutorials /> : <Navigate to="/auth" />}
+            />
+
+            <Route
+              path="/ai-chatbot"
+              element={session ? <AIChatbot /> : <Navigate to="/auth" />}
+            />
+
             <Route path="*" element={<NotFound />} />
           </Routes>
         </BrowserRouter>

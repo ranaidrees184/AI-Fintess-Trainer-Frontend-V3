@@ -45,7 +45,7 @@ const AIChatbot = () => {
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Backend API URL - Update this to your FastAPI server URL
-  const API_BASE_URL = "https://fitbot-api-cks6.onrender.com"; // Deployed backend on Render
+  const API_BASE_URL = "https://fyp-assistent-4ej8.onrender.com"; // Deployed backend on Render
 
   useEffect(() => {
     checkAuth();

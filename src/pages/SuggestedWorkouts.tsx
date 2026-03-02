@@ -1,158 +1,189 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import Navbar from "@/components/Navbar";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { useToast } from "@/hooks/use-toast";
-import { useNavigate } from "react-router-dom";
-import { Dumbbell, Clock, Flame, TrendingUp } from "lucide-react";
+import WorkoutModal from "@/components/ui/WorkoutModal";
+import WorkoutCard from "@/components/ui/WorkoutCard";
+import { supabase } from "@/lib/supabase";
 
-const SuggestedWorkouts = () => {
-  const [workouts, setWorkouts] = useState<any[]>([]);
+interface Exercise {
+  name: string;
+  sets?: number;
+  reps?: string;
+}
+
+interface DayWorkout {
+  day: string;
+  focus: string;
+  exercises: Exercise[];
+}
+
+interface WorkoutResponse {
+  program_duration: string;
+  weekly_split: string;
+  days: DayWorkout[];
+  progressive_overload: string;
+}
+
+export default function SuggestedWorkouts() {
+  const [modalOpen, setModalOpen] = useState(false);
+  const [workoutData, setWorkoutData] = useState<WorkoutResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const { toast } = useToast();
-  const navigate = useNavigate();
 
   useEffect(() => {
-    checkAuth();
-    fetchWorkouts();
+    fetchWorkout();
   }, []);
 
-  const checkAuth = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      navigate("/auth");
+  // 🔥 Fetch latest workout from Supabase
+  const fetchWorkout = async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) return;
+
+    const { data, error } = await supabase
+      .from("workouts")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(1);
+
+    if (error) {
+      console.error("Fetch error:", error);
+      return;
+    }
+
+    if (data && data.length > 0) {
+      setWorkoutData(data[0].workout_plan); // store entire JSON
+    } else {
+      setWorkoutData(null);
     }
   };
 
-  const fetchWorkouts = async () => {
-    setLoading(true);
+  // 🔥 Generate + Store Workout
+  const generateWorkout = async (formData: any) => {
     try {
-      // Default workout suggestions
-      const defaultWorkouts = [
-        {
-          id: "1",
-          name: "Push Ups",
-          type: "strength",
-          description: "Upper body strength exercise",
-          difficulty: "beginner",
-          duration: 10,
-          calories_burned: 50,
-        },
-        {
-          id: "2",
-          name: "Pull Ups",
-          type: "strength",
-          description: "Back and arm strength exercise",
-          difficulty: "intermediate",
-          duration: 10,
-          calories_burned: 60,
-        },
-        {
-          id: "3",
-          name: "Planks",
-          type: "core",
-          description: "Core stability exercise",
-          difficulty: "beginner",
-          duration: 5,
-          calories_burned: 30,
-        },
-      ];
-      setWorkouts(defaultWorkouts);
-    } catch (error: any) {
-      toast({
-        title: "Error fetching workouts",
-        description: error.message,
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
+      setLoading(true);
 
-  const generateAIWorkout = async () => {
-    setLoading(true);
-    toast({
-      title: "Generating workout...",
-      description: "AI is creating a personalized workout plan for you",
-    });
-    
-    // TODO: Replace with actual AI API call
-    setTimeout(() => {
-      toast({
-        title: "Workout generated!",
-        description: "Your personalized workout plan is ready",
+      const res = await fetch("http://127.0.0.1:8000/generate-workout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
       });
-      setLoading(false);
-    }, 2000);
-  };
 
-  const getDifficultyColor = (difficulty: string) => {
-    switch (difficulty) {
-      case "beginner": return "text-green-500";
-      case "intermediate": return "text-yellow-500";
-      case "advanced": return "text-red-500";
-      default: return "text-muted-foreground";
+      const apiData: WorkoutResponse = await res.json();
+      console.log("FULL API RESPONSE:", apiData);
+
+      if (!apiData || !apiData.days) {
+        console.error("Invalid workout response");
+        setLoading(false);
+        return;
+      }
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        alert("User not logged in");
+        setLoading(false);
+        return;
+      }
+
+      // 🔥 Store FULL structured response
+      const { error } = await supabase.from("workouts").insert({
+        user_id: user.id,
+        workout_plan: apiData,
+      });
+
+      if (error) {
+        console.error("Insert error:", error);
+        setLoading(false);
+        return;
+      }
+
+      await fetchWorkout();
+      setModalOpen(false);
+      setLoading(false);
+    } catch (error) {
+      console.error("Error generating workout:", error);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 to-slate-800 text-white">
       <Navbar />
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-8">
+
+      <div className="p-6">
+        <div className="flex justify-between items-center mb-6">
           <div>
-            <h1 className="text-4xl font-bold mb-2">Suggested Workouts</h1>
-            <p className="text-muted-foreground">AI-powered exercise recommendations</p>
+            <h1 className="text-3xl font-bold">Suggested Workouts</h1>
+            <p className="text-gray-400">
+              AI-powered exercise recommendations
+            </p>
           </div>
-          <Button onClick={generateAIWorkout} disabled={loading} size="lg">
-            {loading ? "Generating..." : "Generate AI Workout"}
-          </Button>
+
+          <button
+            onClick={() => setModalOpen(true)}
+            className="bg-cyan-500 hover:bg-cyan-600 px-5 py-2 rounded-lg"
+          >
+            Generate AI Workout
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {workouts.map((workout) => (
-            <Card key={workout.id} className="hover:border-primary/50 transition-colors">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="bg-primary/10 p-2 rounded-lg">
-                    <Dumbbell className="h-6 w-6 text-primary" />
-                  </div>
-                  <span className={`text-xs font-semibold uppercase ${getDifficultyColor(workout.difficulty)}`}>
-                    {workout.difficulty}
-                  </span>
-                </div>
-                <CardTitle className="mt-4">{workout.name}</CardTitle>
-                <CardDescription>{workout.description}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center justify-between text-sm mb-4">
-                  <div className="flex items-center gap-1">
-                    <Clock className="h-4 w-4 text-muted-foreground" />
-                    <span>{workout.duration} min</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Flame className="h-4 w-4 text-secondary" />
-                    <span>{workout.calories_burned} cal</span>
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <TrendingUp className="h-4 w-4 text-primary" />
-                    <span className="capitalize">{workout.type}</span>
-                  </div>
-                </div>
-                <Button 
-                  className="w-full" 
-                  onClick={() => navigate("/perform-exercise", { state: { exercise: workout } })}
-                >
-                  Start Exercise
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        {loading && (
+          <p className="text-cyan-400 text-lg">Generating workout...</p>
+        )}
+
+        {!loading && !workoutData && (
+          <div className="bg-slate-800 p-6 rounded-xl text-center">
+            <p className="text-gray-400 mb-4">
+              You don’t have any workout plan yet.
+            </p>
+            <button
+              onClick={() => setModalOpen(true)}
+              className="bg-cyan-500 hover:bg-cyan-600 px-6 py-2 rounded-lg"
+            >
+              Generate Now
+            </button>
+          </div>
+        )}
+
+        {workoutData && (
+          <div className="mt-6 space-y-6">
+            {/* Program Info */}
+            <div className="bg-slate-800 p-5 rounded-xl">
+              <h2 className="text-xl font-semibold">
+                {workoutData.program_duration}
+              </h2>
+              <p className="text-gray-400">{workoutData.weekly_split}</p>
+            </div>
+
+            {/* Days */}
+            <div className="grid gap-4">
+              {workoutData.days.map((day, index) => (
+                <WorkoutCard key={index} day={day} />
+              ))}
+            </div>
+
+            {/* Progressive Overload */}
+            <div className="bg-slate-800 p-5 rounded-xl">
+              <h3 className="font-semibold mb-2">
+                Progressive Overload Strategy
+              </h3>
+              <p className="text-gray-400">
+                {workoutData.progressive_overload}
+              </p>
+            </div>
+          </div>
+        )}
       </div>
+
+      <WorkoutModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onSubmit={generateWorkout}
+      />
     </div>
   );
-};
-
-export default SuggestedWorkouts;
+}
